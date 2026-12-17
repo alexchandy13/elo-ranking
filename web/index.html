@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NBA head to head</title>
+<meta name="claude:search" content="A head-to-head game for ranking the top 250 NBA and ABA players of all time with Elo ratings. Pick the better of two players and a pixel-art court plays it out as a jumper, drive, post-up, steal or block. Filter by era, undo answers and browse your full ranking.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--field:light-dark(#1846c8,#0f2f8f);--field2:light-dark(#123aa8,#0b2470);--bg:light-dark(#ffffff,#0c1020);--ink:light-dark(#10162b,#eef1fa);--soft:light-dark(#5b6378,#a3abc2);--line:light-dark(#e3e7f0,#242a40);--orange:#f2711c;--paper:#f4f6fb}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,button,.key{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif}
+.band{padding-block:clamp(20px,3vw,40px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1100px;margin-inline:auto}
+button{font-size:17px;font-weight:600;cursor:pointer;border-radius:6px;min-height:44px;border:2px solid transparent;padding:6px 14px;color:inherit;background:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.arena{background:var(--field);color:#fff}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:16px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;margin-right:auto}
+header button{border-color:rgba(255,255,255,.45);font-size:16px}
+header button:hover{background:rgba(255,255,255,.12)}
+.court{position:relative;border-radius:8px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,30,.35);background:#1c1530}
+canvas{display:block;width:100%;aspect-ratio:16/9;image-rendering:pixelated}
+.tag{position:absolute;transform:translate(-50%,-100%);font:600 13px/1 Barlow,sans-serif;padding:3px 6px;border-radius:4px;white-space:nowrap;pointer-events:none}
+#tagA{background:var(--orange);color:#1b0d02}
+#tagB{background:var(--paper);color:#1846c8}
+#caption{min-height:1.55em;margin:12px 0 0;font-size:18px;font-weight:500}
+#last{min-height:1.55em;margin:0;color:rgba(255,255,255,.78);font-size:15px}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;margin-top:16px}
+.player{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;text-align:left;padding:12px 16px;font-family:Barlow,sans-serif;font-weight:500;font-size:15px}
+.player .key{grid-row:span 3;align-self:center;font-size:28px;font-weight:700;opacity:.7}
+.player b{font:700 24px/1.1 "Barlow Condensed",sans-serif}
+.player span{overflow-wrap:anywhere}
+#pickA{background:var(--orange);color:#1b0d02}
+#pickB{background:var(--paper);color:#10162b}
+#pickA:hover{background:#ff8636}#pickB:hover{background:#fff}
+#tie{border-color:rgba(255,255,255,.6);font-size:20px;padding-inline:20px}
+#tie:hover{background:rgba(255,255,255,.12)}
+.unsure{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;color:rgba(255,255,255,.85)}
+.unsure button{border-color:rgba(255,255,255,.35);font-size:16px}
+.unsure button:hover{background:rgba(255,255,255,.1)}
+.foot{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:16px;font-size:14px;color:rgba(255,255,255,.78)}
+.board h2{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0}
+.boardtop{display:flex;flex-wrap:wrap;align-items:end;gap:12px 24px;margin-bottom:16px}
+.boardtop p{margin:0;color:var(--soft)}
+#find{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:2px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);margin-left:auto;width:min(100%,260px)}
+#list{list-style:none;margin:0;padding:0;columns:2 380px;column-gap:40px}
+#list li{display:grid;grid-template-columns:2.5em minmax(0,1fr) 3.2em;align-items:center;gap:2px 10px;padding:6px 0;border-bottom:1px solid var(--line);break-inside:avoid}
+#list .rk{color:var(--soft);text-align:right;font-variant-numeric:tabular-nums}
+#list .nm{font-weight:600}
+#list .el{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+#list .bar{grid-column:2/4;height:4px;border-radius:2px;background:var(--line)}
+#list .bar i{display:block;height:100%;border-radius:2px;background:var(--field)}
+#list li:nth-child(-n+10) .bar i{background:var(--orange)}
+#list .gm{color:var(--soft);font-size:14px;font-weight:400}
+.empty{color:var(--soft)}
+footer{border-top:1px solid var(--line);color:var(--soft);font-size:14px}
+footer a{color:inherit}
+dialog{border:0;border-radius:10px;padding:24px;width:min(520px,calc(100% - 32px));background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(5,10,30,.6)}
+dialog h2{font:700 30px/1.05 "Barlow Condensed",sans-serif;margin:0 0 8px}
+dialog p{margin:0 0 12px;color:var(--soft)}
+.eras label{display:flex;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid var(--line);cursor:pointer}
+.eras label:last-child{margin-top:12px}
+.eras input{width:20px;height:20px;accent-color:var(--field)}
+.eras .n{margin-left:auto;color:var(--soft)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center}
+.primary{background:var(--field);color:#fff}
+.ghost{border-color:var(--line)}
+textarea{width:100%;font:13px/1.4 ui-monospace,Menlo,monospace;min-height:110px;border:2px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:8px}
+input[type=file]{font:inherit;font-size:16px;max-width:100%}
+#importMsg,#copyMsg,#eraMsg{color:var(--ink);font-weight:500;margin:8px 0 0}
+@media(max-width:640px){.pick{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#tie{grid-column:1/3;grid-row:2}.player{grid-template-columns:minmax(0,1fr)}.player .key{display:none}.player b{font-size:20px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="band arena">
+  <div class="wrap">
+    <header>
+      <h1>NBA head to head</h1>
+      <button id="erasBtn" type="button">Eras</button>
+      <button id="animBtn" type="button" aria-pressed="true">Animations on</button>
+      <button id="undoBtn" type="button">Undo</button>
+      <button id="dataBtn" type="button">Import or export</button>
+    </header>
+    <div class="court">
+      <canvas id="court" width="192" height="108" aria-label="Pixel-art court showing the two players"></canvas>
+      <div id="tagA" class="tag"></div>
+      <div id="tagB" class="tag"></div>
+    </div>
+    <p id="caption" aria-live="polite">Loading players…</p>
+    <p id="last"></p>
+    <div class="pick">
+      <button id="pickA" class="player" type="button"><span class="key">1</span><b></b><span class="meta"></span><span class="role"></span></button>
+      <button id="tie" type="button">3 · Tie</button>
+      <button id="pickB" class="player" type="button"><span class="key">2</span><b></b><span class="meta"></span><span class="role"></span></button>
+    </div>
+    <div class="unsure">
+      <span>Don't know enough about</span>
+      <button id="dkA" type="button"></button>
+      <button id="dkB" type="button"></button>
+      <button id="dkBoth" type="button">6 · Either</button>
+    </div>
+    <div class="foot">
+      <span id="counts"></span>
+      <span id="status"></span>
+      <span>Keys: 1 to 6 answer, U undo, Space skips the play</span>
+    </div>
+  </div>
+</main>
+
+<section class="band board" id="ranking">
+  <div class="wrap">
+    <div class="boardtop">
+      <div>
+        <h2>Your ranking</h2>
+        <p id="boardNote"></p>
+      </div>
+      <input id="find" type="search" placeholder="Find a player" aria-label="Find a player">
+    </div>
+    <ol id="list"></ol>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    Players are the top 250 by <a href="https://www.basketball-reference.com/leaders/hof_prob.html">Basketball-Reference Hall of Fame probability</a>, with career dates from Basketball-Reference. Playing styles are hand-labelled estimates. Everyone starts at 1500 and each answer moves ratings by up to 32 points.
+  </div>
+</footer>
+
+<dialog id="erasDlg">
+  <form method="dialog" id="erasForm">
+    <h2>Which eras do you want to rank?</h2>
+    <p>A player counts for any decade where they spent at least five seasons, or 40% of their career.</p>
+    <div class="eras" id="eraList"></div>
+    <p id="eraMsg"></p>
+    <div class="acts">
+      <button class="primary" id="eraSave" type="submit" value="save">Save eras</button>
+      <button class="ghost" id="eraCancel" type="submit" value="cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dataDlg">
+  <h2>Import or export</h2>
+  <p>Load a save from the terminal game, such as ratings.json. This replaces the answers saved here.</p>
+  <input id="file" type="file" accept=".json,application/json">
+  <p id="importMsg"></p>
+  <div class="acts">
+    <button class="primary" id="importGo" type="button" hidden>Replace my answers</button>
+  </div>
+  <h2 style="margin-top:24px">Export</h2>
+  <p>Copy this into a file named ratings.json next to elo.py to keep playing in the terminal.</p>
+  <textarea id="out" readonly aria-label="Your save as JSON"></textarea>
+  <div class="acts">
+    <button class="primary" id="copyBtn" type="button">Copy</button>
+    <button class="ghost" id="dataClose" type="button">Close</button>
+    <span id="copyMsg"></span>
+  </div>
+</dialog>
+
+<script src="players.js"></script>
+<script src="elo.js"></script>
+<script src="court.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
