@@ -14,8 +14,17 @@ with open(HERE.parent / "players.csv", newline="", encoding="utf-8") as f:
             "first": int(row["first_season"]),
             "last": int(row["last_season"]),
             "aba": int(row["aba_seasons"]),
-            "offense": row["offense"].split("|"),
+            "pos": row["position"],
+            "height": int(row["height_in"]),
+            "start": row["start"].split("|"),
+            "score": row["score"].split("|"),
+            "finish": row["finish"].split("|"),
             "defense": row["defense"].split("|"),
+            "team": row["team"],
+            "peak": int(row["team_peak"]),
+            "num": row["number"],
+            "look": {"skin": row["skin"], "hair": row["hair"], "style": row["hair_style"],
+                     "beard": row["beard"], "headband": row["headband"] == "yes"},
         })
 lines = ",\n".join(json.dumps(p, ensure_ascii=False) for p in players)
 body = ("[\n" + lines + "\n]").replace("<", "\\u003c")

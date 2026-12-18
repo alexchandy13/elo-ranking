@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sprite gallery</title>
+<!-- A local preview of the court sprites. Not part of the game page.
+     Open it in a browser, or run render_gallery.sh to save it as gallery.png. -->
+<style>
+body{margin:0;padding:16px 20px 24px;background:#15182a;color:#eef1fa;font:14px/1.4 system-ui,sans-serif}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:16px;margin:22px 0 8px;color:#ffd166}
+p{margin:0 0 10px;color:#a3abc2}
+.grid{display:grid;grid-template-columns:repeat(2,600px);gap:8px}
+.cell{position:relative;overflow:hidden;width:600px;height:220px;border-radius:6px;background:#000}
+.cell canvas{width:3072px;image-rendering:pixelated;display:block;margin-left:-1020px;margin-top:-1060px}
+.cell.body{height:420px}.cell.body canvas{width:2304px;margin-left:-760px;margin-top:-790px}
+.cell span{position:absolute;left:6px;top:4px;background:#000b;padding:2px 6px;border-radius:4px;font-weight:600}
+.cell i{display:none}
+.pick{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+select{font:inherit;padding:4px 6px}
+</style>
+</head>
+<body>
+<h1>Sprite gallery</h1>
+<p>Left player faces right, right player faces left. Drawn by court.js, so changes there show up here on reload.</p>
+
+<h2>Any two players</h2>
+<div class="pick"><select id="pa"></select> vs <select id="pb"></select> <label><input type="checkbox" id="post"> start in the post</label></div>
+<div class="grid" id="players"></div>
+
+<div id="catalog"></div>
+
+<script src="players.js"></script>
+<script src="teams.js"></script>
+<script src="court.js"></script>
+<script>
+const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+const shade = (c, k) => "#" + hex(c).map(v => Math.round(v * k).toString(16).padStart(2, "0")).join("");
+const light = c => { const [r, g, b] = hex(c); return 0.299 * r + 0.587 * g + 0.114 * b > 150; };
+const road = t => ({ jersey: t.jersey, trim: t.trim, shorts: shade(t.jersey, light(t.jersey) ? 0.78 : 0.66), shoe: light(t.jersey) ? "#1b1b1b" : t.trim, text: light(t.jersey) ? "#10162b" : "#ffffff" });
+const home = t => ({ jersey: "#f4f6fb", trim: t.jersey, shorts: "#c9d0de", shoe: t.jersey, text: light(t.jersey) ? "#10162b" : t.jersey });
+const teamOf = p => { const t = TEAMS[p.team] || { jersey: "#5b6378", trim: "#f4f6fb" }; const e = (t.eras || []).find(e => (!e.from || p.peak >= e.from) && (!e.until || p.peak <= e.until)); return { ...t, ...e }; };
+const KA = road({ jersey: "#1d428a", trim: "#ffc72c" }), KB = home({ jersey: "#ce1141", trim: "#000000" });
+
+function cell(parent, label, m, body) {
+  const d = document.createElement("div");
+  d.className = "cell" + (body ? " body" : "");
+  d.innerHTML = `<canvas width="384" height="216"></canvas><span>${label}</span><i></i><i></i>`;
+  parent.append(d);
+  const [a, b] = d.querySelectorAll("i");
+  Court(d.querySelector("canvas"), { a, b }).setMatch({
+    oSide: "a", dSide: "b", oName: "", dName: "", oKit: KA, dKit: KB, from: "perimeter",
+    oHeight: 79, dHeight: 79, oNum: "8", dNum: "3", ...m,
+  });
+}
+const look = (o = {}) => ({ skin: "dark", hair: "black", style: "short", beard: "none", headband: false, ...o });
+
+// Catalog: one cell per option, shown on two different skins.
+const SECTIONS = [
+  ["Hair styles", ["short", "stubble", "crop", "flow", "shortfro", "afro", "dreads", "cornrows", "bald"],
+    v => [look({ style: v }), look({ style: v, skin: "light", hair: "brown" })]],
+  ["Skin tones", ["light", "tan", "medium", "dark", "deep"],
+    v => [look({ skin: v }), look({ skin: v, style: "crop", beard: "stubble" })]],
+  ["Hair colours", ["black", "brown", "dirtyblond", "blond", "red"],
+    v => [look({ skin: "light", hair: v, style: "flow" }), look({ skin: "light", hair: v, beard: "thick" })]],
+  ["Beards", ["none", "stubble", "mustache", "goatee", "thick"],
+    v => [look({ beard: v }), look({ beard: v, skin: "light", hair: "brown" })]],
+  ["Headband", ["headband"],
+    () => [look({ headband: true, style: "cornrows" }), look({ headband: true, skin: "light", hair: "red", style: "flow", beard: "thick" })]],
+];
+const cat = document.getElementById("catalog");
+for (const [title, opts, fn] of SECTIONS) {
+  const h = document.createElement("h2"); h.textContent = title; cat.append(h);
+  const g = document.createElement("div"); g.className = "grid"; cat.append(g);
+  for (const v of opts) { const [a, b] = fn(v); cell(g, v, { oLook: a, dLook: b }); }
+}
+
+// Any two players, full body, in their own kits.
+const pa = document.getElementById("pa"), pb = document.getElementById("pb");
+const opts = PLAYERS.map((p, i) => `<option value="${i}">${p.name}</option>`).join("");
+pa.innerHTML = opts; pb.innerHTML = opts;
+const q = new URLSearchParams(location.search);
+const find = n => Math.max(0, PLAYERS.findIndex(p => p.name === n));
+pa.value = find(q.get("a") || "Allen Iverson"); pb.value = find(q.get("b") || "Steve Nash");
+function drawPlayers() {
+  const g = document.getElementById("players"); g.innerHTML = "";
+  const A = PLAYERS[pa.value], B = PLAYERS[pb.value];
+  const m = { oLook: A.look, dLook: B.look, oHeight: A.height, dHeight: B.height, oNum: A.num, dNum: B.num, from: document.getElementById("post").checked ? "post" : "perimeter" };
+  const kits = { oKit: road(teamOf(A)), dKit: A.team === B.team ? home(teamOf(B)) : road(teamOf(B)) };
+  cell(g, `${A.name} vs ${B.name}`, { ...m, ...kits }, true);
+  cell(g, `${B.name} vs ${A.name}`, { ...m, oLook: B.look, dLook: A.look, oHeight: B.height, dHeight: A.height, oNum: B.num, dNum: A.num, oKit: road(teamOf(B)), dKit: home(teamOf(A)) }, true);
+}
+for (const el of [pa, pb, document.getElementById("post")]) el.addEventListener("change", drawPlayers);
+drawPlayers();
+</script>
+</body>
+</html>
